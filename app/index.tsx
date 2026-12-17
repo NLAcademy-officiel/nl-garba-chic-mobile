@@ -99,12 +99,12 @@ export default function HomeScreen() {
     const freeArea = ["zone industrielle", "site ado", "cité ado", "site bell air", "bell air"].some((zone) => area.includes(zone));
     const freeDelivery = freeArea || cartMinimum >= 1500;
     const message = [
-      paid ? "Bonjour NL Garba Chic, je viens d’effectuer le paiement de ma commande NL FOOD. Merci de vérifier et de confirmer." : "Bonjour NL Garba Chic, voici ma commande NL FOOD :",
+      paid ? "Bonjour NL Food, je déclare avoir effectué le paiement. Merci de vérifier avant confirmation." : "Bonjour NL Food, voici ma demande de commande. Merci de confirmer le montant et les modalités de paiement :",
       "",
       ...cartItems.map((dish) => `• ${dish.name} x${cart[dish.id]} — ${dish.priceLabel}`),
       "",
       `Montant estimatif de la commande : ${cartMinimum.toLocaleString("fr-FR")} FCFA`,
-      `Paiement sélectionné : ${paid && selectedPayment ? selectedPayment.toLocaleString("fr-FR") + " FCFA (déclaré payé, à vérifier)" : "à effectuer"}`,
+      `Paiement : ${paid && selectedPayment ? selectedPayment.toLocaleString("fr-FR") + " FCFA (déclaré par le client, à vérifier)" : "à confirmer avec NL Food"}`,
       `Livraison : ${freeDelivery ? "offerte" : "frais à régler au livreur à la livraison"}`,
       "Délai indicatif : 10 à 90 minutes selon la localisation.",
       "",
@@ -236,17 +236,17 @@ export default function HomeScreen() {
                 <TextInput value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="Commune, quartier et adresse précise" placeholderTextColor="#8C877D" style={styles.orderInput} />
                 <TextInput value={orderNote} onChangeText={setOrderNote} placeholder="Précisions (facultatif)" placeholderTextColor="#8C877D" multiline style={[styles.orderInput, styles.orderNoteInput]} />
                 <Text style={styles.orderFormTitle}>Paiement direct dans l’application</Text>
-                <Text style={styles.cartNotice}>Choisissez la formule correspondant au montant de votre commande. Moyens annoncés : MTN Money, Orange Money, Moov Money, Wave, Djamo et cryptomonnaies, selon les options disponibles sur la page de paiement. NL Food n’affiche pas le nom du prestataire de paiement.</Text>
+                <Text style={styles.cartNotice}>Le paiement direct est disponible uniquement pour les montants correspondant exactement à un lien proposé. Les moyens réellement disponibles sont ceux affichés sur la page sécurisée. Pour un autre montant, envoyez votre demande sur WhatsApp afin que l’équipe confirme le total.</Text>
                 <View style={styles.paymentChoices}>
                   {([1000, 1500, 2500] as const).map((amount) => (
-                    <TouchableOpacity key={amount} onPress={() => setSelectedPayment(amount)} style={[styles.paymentChoice, selectedPayment === amount && styles.paymentChoiceActive]}>
+                    <TouchableOpacity key={amount} onPress={() => setSelectedPayment(amount)} disabled={cartMinimum !== amount} style={[styles.paymentChoice, selectedPayment === amount && styles.paymentChoiceActive, cartMinimum !== amount && { opacity: 0.4 }]>
                       <Text style={[styles.paymentChoiceTitle, selectedPayment === amount && styles.paymentChoiceTitleActive]}>{amount.toLocaleString("fr-FR")} FCFA</Text>
                       <Text style={[styles.paymentChoiceDetail, selectedPayment === amount && styles.paymentChoiceTitleActive]}>{amount === 1000 ? "Plat + bouteille d’eau fraîche scellée offerte" : amount === 1500 ? "Formule + eau fraîche et jus frais offerts" : "Formule la plus complète + cannettes fraîches offertes"}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
-                <Text style={styles.cartNotice}>Les frais de livraison éventuels ne sont pas inclus dans le paiement en ligne : ils sont réglés directement au livreur à la réception. Livraison gratuite en zone industrielle de Yopougon, Site ADO et Site Bell Air, ainsi que partout à Abidjan dès 1 500 F d’achat.</Text>
-                <TouchableOpacity style={[styles.orderButton, { opacity: selectedPayment ? 1 : 0.55 }]} disabled={!selectedPayment} onPress={() => {
+                <Text style={styles.cartNotice}>Le paiement direct est activé uniquement si le total du panier correspond exactement au montant sélectionné. Pour tout autre total, utilisez la demande WhatsApp afin que NL Food confirme le montant avant paiement. Les frais de livraison éventuels se règlent au livreur.</Text>
+                <TouchableOpacity style={[styles.orderButton, { opacity: selectedPayment && selectedPayment === cartMinimum ? 1 : 0.55 }]} disabled={!selectedPayment || selectedPayment !== cartMinimum} onPress={() => {
                   if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim()) {
                     setFeedback({ title: "Informations manquantes", message: "Renseignez votre nom, téléphone et adresse avant de payer." });
                     return;
@@ -270,10 +270,10 @@ export default function HomeScreen() {
                 }}>
                   <Text style={styles.orderButtonText}>GÉNÉRER LE REÇU ET PAYER</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.orderButton} onPress={() => sendOrderToWhatsApp(true)}>
-                  <Text style={styles.orderButtonText}>J’AI PAYÉ — ENVOYER LE REÇU SUR WHATSAPP</Text>
+                <TouchableOpacity style={styles.orderButton} onPress={() => sendOrderToWhatsApp(false)}>
+                  <Text style={styles.orderButtonText}>DEMANDER / CONFIRMER MA COMMANDE SUR WHATSAPP</Text>
                 </TouchableOpacity>
-                <Text style={styles.cartNotice}>Après paiement, revenez dans NL Food et signalez-le sur WhatsApp. La commande sera mise en attente de livraison après vérification du paiement par l’équipe NL Garba Chic. Délai estimé : 10 à 90 minutes selon votre localisation.</Text>
+                <Text style={styles.cartNotice}>Après paiement, revenez dans NL Food et signalez-le sur WhatsApp. La commande sera mise en attente de livraison après vérification du paiement par l’équipe NL Food. Délai estimé : 10 à 90 minutes selon votre localisation.</Text>
                 <Text style={styles.cartNotice}>Votre commande sera envoyée au +225 05 54 31 51 48. Elle ne sera confirmée qu'après validation par NL Food.</Text>
               </>
             )}
