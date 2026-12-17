@@ -22,7 +22,7 @@ const dishes: Dish[] = [
   {
     id: "garba",
     name: "Garba traditionnel",
-    detail: "Attiéké, poisson thon et accompagnements",
+    detail: "Attiéké, thon, alloco, piment et crudités fraîches.",
     category: "Garba",
     categoryLabel: "SPÉCIALITÉ IVOIRIENNE",
     priceLabel: "À partir de 1 000 FCFA",
@@ -150,6 +150,11 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.section}>
+          <View style={styles.benefits}>
+            <Text style={styles.benefitTitle}>VOS AVANTAGES NL FOOD</Text>
+            <Text style={styles.benefitText}>Dès 1 000 F : 1 bouteille d’eau fraîche scellée offerte.</Text>
+            <Text style={styles.benefitText}>Dès 1 500 F : 1 bouteille d’eau fraîche + 1 jus frais offerts.</Text>
+          </View>
           <View style={styles.sectionHeading}>
             <View>
               <Text style={styles.kicker}>À LA CARTE</Text>
@@ -237,7 +242,7 @@ export default function HomeScreen() {
 
         <View style={styles.footer}>
           <Text style={styles.footerBrand}>NL FOOD</Text>
-          <Text style={styles.footerText}>Une expérience gourmande signée NLAcademy.</Text>
+          <Text style={styles.footerText}>La gourmandise, tout simplement.</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -263,6 +268,9 @@ const styles = StyleSheet.create({
   heroDecor: { position: "absolute", right: -23, bottom: -44, borderWidth: 1, borderColor: "#3B3325", borderRadius: 100, width: 190, height: 190, alignItems: "center", justifyContent: "center" },
   heroDecorText: { color: "#29251E", fontSize: 78, fontWeight: "900" },
   section: { paddingHorizontal: 20, paddingTop: 30, paddingBottom: 28 },
+  benefits: { backgroundColor: "#171717", borderRadius: 8, padding: 17, marginBottom: 25, borderLeftWidth: 4, borderLeftColor: "#F4B51B" },
+  benefitTitle: { color: "#F4B51B", fontSize: 10, fontWeight: "900", letterSpacing: 1.3, marginBottom: 8 },
+  benefitText: { color: "#FFFFFF", fontSize: 12, lineHeight: 19, marginTop: 3 },
   sectionHeading: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
   kicker: { color: "#C68A12", fontSize: 9, fontWeight: "900", letterSpacing: 2 },
   sectionTitle: { color: "#191919", fontSize: 25, fontWeight: "900", marginTop: 5 },
