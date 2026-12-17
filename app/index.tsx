@@ -17,6 +17,7 @@ type Dish = {
 const categories = ["Tout", "Garba", "Cuisine camerounaise"] as const;
 const CUSTOMER_SERVICE_PHONE = "+2250554315148";
 const WHATSAPP_URL = "https://wa.me/2250554315148";
+const PAYMENT_LINKS = { 1000: "https://link.saspay.me/sq7xxqsnsnm", 1500: "https://link.saspay.me/ybpf04jgbm8", 2500: "https://link.saspay.me/l3uuxusqxtq" };
 
 const dishes: Dish[] = [
   {
@@ -219,6 +220,21 @@ export default function HomeScreen() {
                 ))}
                 <Text style={styles.cartEstimate}>Estimation minimale : {cartMinimum.toLocaleString("fr-FR")} FCFA</Text>
                 <Text style={styles.cartNotice}>Le total définitif dépendra de la portion choisie. Les frais et modalités de livraison seront confirmés par le service client.</Text>
+                <View style={styles.deliveryRules}>
+                  <Text style={styles.deliveryRulesTitle}>LIVRAISON NL FOOD</Text>
+                  <Text style={styles.deliveryRulesText}>Gratuite dans la zone industrielle de Yopougon, à Site ADO et à Site Bell Air.</Text>
+                  <Text style={styles.deliveryRulesText}>Dès 1 500 F d’achat : livraison gratuite partout à Abidjan.</Text>
+                  <Text style={styles.deliveryRulesText}>En dessous de 1 500 F hors zones gratuites : frais à payer au livreur à la réception.</Text>
+                  <Text style={styles.deliveryRulesText}>Délai estimé : 10 à 90 minutes selon votre localisation.</Text>
+                </View>
+                <Text style={styles.orderFormTitle}>Paiement direct dans l’application</Text>
+                <Text style={styles.cartNotice}>MTN Money, Orange Money, Moov Money, Wave, Djamo et cryptomonnaies, selon les moyens proposés à l’étape de paiement. Les frais de livraison éventuels sont réglés au livreur.</Text>
+                <TouchableOpacity style={styles.orderButton} onPress={() => Alert.alert("NL FOOD — Reçu de commande", "Commande : " + cartMinimum.toLocaleString("fr-FR") + " FCFA\nClient : " + customerName + "\nTéléphone : " + customerPhone + "\nAdresse : " + deliveryAddress + "\nLivraison : frais éventuels à régler à la livraison. Délai : 10 à 90 minutes.", [{ text: "Payer 1 000 F", onPress: () => Linking.openURL(PAYMENT_LINKS[1000]) }, { text: "Payer 1 500 F", onPress: () => Linking.openURL(PAYMENT_LINKS[1500]) }, { text: "Payer 2 500 F", onPress: () => Linking.openURL(PAYMENT_LINKS[2500]) }])}>
+                  <Text style={styles.orderButtonText}>VOIR LE REÇU ET CHOISIR LE PAIEMENT</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.orderButton} onPress={sendOrderToWhatsApp}>
+                  <Text style={styles.orderButtonText}>SIGNALER MA COMMANDE SUR WHATSAPP</Text>
+                </TouchableOpacity>
                 <Text style={styles.orderFormTitle}>Vos coordonnées</Text>
                 <TextInput value={customerName} onChangeText={setCustomerName} placeholder="Votre nom complet" placeholderTextColor="#8C877D" style={styles.orderInput} />
                 <TextInput value={customerPhone} onChangeText={setCustomerPhone} placeholder="Votre numéro de téléphone" placeholderTextColor="#8C877D" keyboardType="phone-pad" style={styles.orderInput} />
@@ -305,6 +321,9 @@ const styles = StyleSheet.create({
   quantityText: { color: "#171717", fontSize: 17, fontWeight: "800" },
   quantityValue: { color: "#171717", fontSize: 13, fontWeight: "900" },
   orderFormTitle: { color: "#191919", fontSize: 15, fontWeight: "900", marginTop: 20, marginBottom: 9 },
+  deliveryRules: { backgroundColor: "#F5F0E5", padding: 13, borderRadius: 6, marginTop: 14 },
+  deliveryRulesTitle: { color: "#A87810", fontSize: 10, fontWeight: "900", marginBottom: 6, letterSpacing: 1 },
+  deliveryRulesText: { color: "#514B40", fontSize: 10, lineHeight: 16, marginTop: 3 },
   orderInput: { borderWidth: 1, borderColor: "#DED9CE", borderRadius: 6, backgroundColor: "#FAF9F6", paddingHorizontal: 12, paddingVertical: 11, color: "#191919", fontSize: 12, marginTop: 8 },
   orderNoteInput: { minHeight: 74, textAlignVertical: "top" },
   orderButton: { backgroundColor: "#1F8F50", borderRadius: 5, paddingHorizontal: 13, paddingVertical: 15, alignItems: "center", marginTop: 13 },
