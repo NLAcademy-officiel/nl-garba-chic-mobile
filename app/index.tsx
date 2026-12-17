@@ -97,7 +97,7 @@ export default function HomeScreen() {
       `• ${dish.name} x${cart[dish.id]} — ${dish.priceLabel}`
     ).join("\\n");
     const message = [
-      "Bonjour NL Garba Chic, je souhaite passer cette commande :",
+      "Bonjour NL Food, je souhaite passer cette commande :",
       "",
       lines,
       "",
@@ -129,8 +129,8 @@ export default function HomeScreen() {
       <StatusBar barStyle="light-content" backgroundColor="#101010" />
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <View style={styles.logoWrap} accessibilityLabel="NL Garba Chic">
-            <Text style={styles.logoText}>NL GARBA CHIC</Text>
+          <View style={styles.logoWrap} accessibilityLabel="NL Food">
+            <Text style={styles.logoText}>NL FOOD</Text>
             <Text style={styles.logoSub}>SAVEURS & CONVIVIALITÉ</Text>
           </View>
           <TouchableOpacity accessibilityLabel="Ouvrir le panier" style={styles.cartButton} onPress={() => setCartOpen((open) => !open)}>
@@ -222,21 +222,21 @@ export default function HomeScreen() {
                 <TouchableOpacity style={styles.orderButton} onPress={sendOrderToWhatsApp}>
                   <Text style={styles.orderButtonText}>ENVOYER LA COMMANDE SUR WHATSAPP</Text>
                 </TouchableOpacity>
-                <Text style={styles.cartNotice}>Votre commande sera envoyée au +225 05 54 31 51 48. Elle ne sera confirmée qu'après validation par NL Garba Chic.</Text>
+                <Text style={styles.cartNotice}>Votre commande sera envoyée au +225 05 54 31 51 48. Elle ne sera confirmée qu'après validation par NL Food.</Text>
               </>
             )}
           </View>
         )}
 
         <View style={styles.delivery}>
-          <Text style={styles.deliveryKicker}>NL GARBA CHIC À ABIDJAN</Text>
+          <Text style={styles.deliveryKicker}>NL FOOD À ABIDJAN</Text>
           <Text style={styles.deliveryTitle}>Vos envies, notre cuisine.</Text>
           <Text style={styles.deliveryText}>Commandes et service client : {CUSTOMER_SERVICE_PHONE}. Contactez-nous pour confirmer votre commande, les portions et la livraison.</Text>
           <TouchableOpacity style={styles.primaryButton} onPress={() => Linking.openURL(WHATSAPP_URL)}><Text style={styles.primaryButtonText}>COMMANDER SUR WHATSAPP  →</Text></TouchableOpacity>
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.footerBrand}>NL GARBA CHIC</Text>
+          <Text style={styles.footerBrand}>NL FOOD</Text>
           <Text style={styles.footerText}>Une expérience gourmande signée NLAcademy.</Text>
         </View>
       </ScrollView>
@@ -248,23 +248,23 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#F7F5F0" },
   header: { backgroundColor: "#101010", paddingHorizontal: 18, paddingTop: 4, paddingBottom: 4, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   logoWrap: { width: 174, height: 76, marginLeft: -10, justifyContent: "center" },
-  logoText: { color: "#D6A84B", fontSize: 19, fontWeight: "900", letterSpacing: 1.2 },
+  logoText: { color: "#F4B51B", fontSize: 19, fontWeight: "900", letterSpacing: 1.2 },
   logoSub: { color: "#C9C4BA", fontSize: 7, fontWeight: "800", letterSpacing: 1.5, marginTop: 5 },
   cartButton: { borderWidth: 1, borderColor: "#51432B", borderRadius: 20, paddingHorizontal: 13, paddingVertical: 9, flexDirection: "row", alignItems: "center", gap: 8 },
   cartIcon: { color: "#FFFFFF", fontSize: 9, fontWeight: "800", letterSpacing: 1 },
-  cartCount: { backgroundColor: "#D6A84B", borderRadius: 10, width: 19, height: 19, alignItems: "center", justifyContent: "center" },
+  cartCount: { backgroundColor: "#F4B51B", borderRadius: 10, width: 19, height: 19, alignItems: "center", justifyContent: "center" },
   cartCountText: { color: "#101010", fontSize: 10, fontWeight: "900" },
   hero: { backgroundColor: "#171717", paddingHorizontal: 24, paddingTop: 42, paddingBottom: 38, overflow: "hidden" },
-  eyebrow: { color: "#D6A84B", fontSize: 10, fontWeight: "800", letterSpacing: 2 },
+  eyebrow: { color: "#F4B51B", fontSize: 10, fontWeight: "800", letterSpacing: 2 },
   heroTitle: { color: "#FFFFFF", fontSize: 35, lineHeight: 42, fontWeight: "900", marginTop: 17, maxWidth: 300 },
   heroText: { color: "#C9C4BA", fontSize: 13, lineHeight: 21, marginTop: 13, maxWidth: 300 },
-  primaryButton: { backgroundColor: "#D6A84B", alignSelf: "flex-start", paddingHorizontal: 17, paddingVertical: 14, borderRadius: 4, marginTop: 23 },
+  primaryButton: { backgroundColor: "#F4B51B", alignSelf: "flex-start", paddingHorizontal: 17, paddingVertical: 14, borderRadius: 4, marginTop: 23 },
   primaryButtonText: { color: "#171717", fontSize: 10, fontWeight: "900", letterSpacing: 0.8 },
   heroDecor: { position: "absolute", right: -23, bottom: -44, borderWidth: 1, borderColor: "#3B3325", borderRadius: 100, width: 190, height: 190, alignItems: "center", justifyContent: "center" },
   heroDecorText: { color: "#29251E", fontSize: 78, fontWeight: "900" },
   section: { paddingHorizontal: 20, paddingTop: 30, paddingBottom: 28 },
   sectionHeading: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
-  kicker: { color: "#B18A3C", fontSize: 9, fontWeight: "900", letterSpacing: 2 },
+  kicker: { color: "#C68A12", fontSize: 9, fontWeight: "900", letterSpacing: 2 },
   sectionTitle: { color: "#191919", fontSize: 25, fontWeight: "900", marginTop: 5 },
   seeAll: { color: "#8A6B32", fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   categoryList: { gap: 8, paddingVertical: 19 },
@@ -275,14 +275,14 @@ const styles = StyleSheet.create({
   dishCard: { backgroundColor: "#FFFFFF", borderRadius: 9, marginBottom: 12, padding: 11, flexDirection: "row", gap: 14, elevation: 1 },
   dishArtwork: { width: 104, height: 112, borderRadius: 6, backgroundColor: "#211E18", alignItems: "center", justifyContent: "center" },
   dishPhoto: { width: 104, height: 112, borderRadius: 6, backgroundColor: "#E8E1D5" },
-  dishArtworkText: { color: "#D6A84B", fontSize: 30, fontWeight: "900", letterSpacing: 2 },
+  dishArtworkText: { color: "#F4B51B", fontSize: 30, fontWeight: "900", letterSpacing: 2 },
   dishInfo: { flex: 1, justifyContent: "center", paddingVertical: 4 },
-  dishCategory: { color: "#B18A3C", fontSize: 8, fontWeight: "900", letterSpacing: 1 },
+  dishCategory: { color: "#C68A12", fontSize: 8, fontWeight: "900", letterSpacing: 1 },
   dishName: { color: "#1B1B1B", fontSize: 16, fontWeight: "900", marginTop: 7 },
   dishDetail: { color: "#77736B", fontSize: 10, lineHeight: 15, marginTop: 4 },
   dishPrice: { color: "#171717", fontSize: 11, fontWeight: "900", marginTop: 7 },
   addButton: { alignSelf: "flex-start", backgroundColor: "#171717", borderRadius: 4, paddingHorizontal: 10, paddingVertical: 8, marginTop: 9 },
-  addButtonText: { color: "#D6A84B", fontSize: 8, fontWeight: "900", letterSpacing: 0.5 },
+  addButtonText: { color: "#F4B51B", fontSize: 8, fontWeight: "900", letterSpacing: 0.5 },
   cartPanel: { marginHorizontal: 20, marginBottom: 22, padding: 17, backgroundColor: "#FFFFFF", borderRadius: 9, borderWidth: 1, borderColor: "#E7E0D3" },
   cartHeading: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   cartTitle: { color: "#191919", fontSize: 20, fontWeight: "900" },
@@ -308,6 +308,6 @@ const styles = StyleSheet.create({
   deliveryTitle: { color: "#1A1A1A", fontSize: 21, fontWeight: "900", marginTop: 9 },
   deliveryText: { color: "#686257", fontSize: 11, lineHeight: 18, marginTop: 8 },
   footer: { backgroundColor: "#101010", padding: 24, alignItems: "center" },
-  footerBrand: { color: "#D6A84B", fontWeight: "900", letterSpacing: 2, fontSize: 13 },
+  footerBrand: { color: "#F4B51B", fontWeight: "900", letterSpacing: 2, fontSize: 13 },
   footerText: { color: "#A7A197", fontSize: 10, marginTop: 7 }
 });
