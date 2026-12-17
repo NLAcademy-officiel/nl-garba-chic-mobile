@@ -70,6 +70,7 @@ export default function HomeScreen() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [orderNote, setOrderNote] = useState("");
+  const [selectedPayment, setSelectedPayment] = useState<1000 | 1500 | 2500 | null>(null);
 
   const visibleDishes = useMemo(
     () => activeCategory === "Tout" ? dishes : dishes.filter((dish) => dish.category === activeCategory),
@@ -84,36 +85,37 @@ export default function HomeScreen() {
     setCart((current) => ({ ...current, [id]: (current[id] ?? 0) + 1 }));
   };
 
-  const sendOrderToWhatsApp = () => {
+  const sendOrderToWhatsApp = (paid = false) => {
     if (cartItems.length === 0) {
       Alert.alert("Panier vide", "Ajoutez au moins un plat avant de passer commande.");
       return;
     }
     if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim()) {
-      Alert.alert("Informations manquantes", "Veuillez renseigner votre nom, votre numéro de téléphone et votre adresse ou quartier.");
+      Alert.alert("Informations manquantes", "Veuillez renseigner votre nom, téléphone et adresse avant de continuer.");
       return;
     }
-
-    const lines = cartItems.map((dish) =>
-      `• ${dish.name} x${cart[dish.id]} — ${dish.priceLabel}`
-    ).join("\\n");
+    const area = deliveryAddress.toLowerCase();
+    const freeArea = ["zone industrielle", "site ado", "cité ado", "site bell air", "bell air"].some((zone) => area.includes(zone));
+    const freeDelivery = freeArea || cartMinimum >= 1500;
     const message = [
-      "Bonjour NL Food, je souhaite passer cette commande :",
+      paid ? "Bonjour NL Garba Chic, je viens d’effectuer le paiement de ma commande NL FOOD. Merci de vérifier et de confirmer." : "Bonjour NL Garba Chic, voici ma commande NL FOOD :",
       "",
-      lines,
+      ...cartItems.map((dish) => `• ${dish.name} x${cart[dish.id]} — ${dish.priceLabel}`),
       "",
-      `Estimation minimale : ${cartMinimum.toLocaleString("fr-FR")} FCFA`,
+      `Montant estimatif de la commande : ${cartMinimum.toLocaleString("fr-FR")} FCFA`,
+      `Paiement sélectionné : ${paid && selectedPayment ? selectedPayment.toLocaleString("fr-FR") + " FCFA (déclaré payé, à vérifier)" : "à effectuer"}`,
+      `Livraison : ${freeDelivery ? "offerte" : "frais à régler au livreur à la livraison"}`,
+      "Délai indicatif : 10 à 90 minutes selon la localisation.",
       "",
       `Nom : ${customerName.trim()}`,
       `Téléphone : ${customerPhone.trim()}`,
-      `Adresse / quartier : ${deliveryAddress.trim()}`,
+      `Adresse : ${deliveryAddress.trim()}`,
       orderNote.trim() ? `Précisions : ${orderNote.trim()}` : "",
       "",
-      "Merci de me confirmer la disponibilité, le montant définitif et les modalités de livraison."
-    ].filter(Boolean).join("\\n");
-
+      "Merci de confirmer la réception du paiement et de placer la commande en attente de livraison."
+    ].filter(Boolean).join("\n");
     Linking.openURL(`https://wa.me/2250554315148?text=${encodeURIComponent(message)}`)
-      .catch(() => Alert.alert("Impossible d'ouvrir WhatsApp", "Vous pouvez contacter le service client au +225 05 54 31 51 48."));
+      .catch(() => Alert.alert("WhatsApp indisponible", "Contactez le +225 05 54 31 51 48."));
   };
 
   const removeFromCart = (id: string) => {
@@ -227,22 +229,53 @@ export default function HomeScreen() {
                   <Text style={styles.deliveryRulesText}>En dessous de 1 500 F hors zones gratuites : frais à payer au livreur à la réception.</Text>
                   <Text style={styles.deliveryRulesText}>Délai estimé : 10 à 90 minutes selon votre localisation.</Text>
                 </View>
-                <Text style={styles.orderFormTitle}>Paiement direct dans l’application</Text>
-                <Text style={styles.cartNotice}>MTN Money, Orange Money, Moov Money, Wave, Djamo et cryptomonnaies, selon les moyens proposés à l’étape de paiement. Les frais de livraison éventuels sont réglés au livreur.</Text>
-                <TouchableOpacity style={styles.orderButton} onPress={() => Alert.alert("NL FOOD — Reçu de commande", "Commande : " + cartMinimum.toLocaleString("fr-FR") + " FCFA\nClient : " + customerName + "\nTéléphone : " + customerPhone + "\nAdresse : " + deliveryAddress + "\nLivraison : frais éventuels à régler à la livraison. Délai : 10 à 90 minutes.", [{ text: "Payer 1 000 F", onPress: () => Linking.openURL(PAYMENT_LINKS[1000]) }, { text: "Payer 1 500 F", onPress: () => Linking.openURL(PAYMENT_LINKS[1500]) }, { text: "Payer 2 500 F", onPress: () => Linking.openURL(PAYMENT_LINKS[2500]) }])}>
-                  <Text style={styles.orderButtonText}>VOIR LE REÇU ET CHOISIR LE PAIEMENT</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.orderButton} onPress={sendOrderToWhatsApp}>
-                  <Text style={styles.orderButtonText}>SIGNALER MA COMMANDE SUR WHATSAPP</Text>
-                </TouchableOpacity>
-                <Text style={styles.orderFormTitle}>Vos coordonnées</Text>
+                <Text style={styles.orderFormTitle}>Vos coordonnées de livraison</Text>
                 <TextInput value={customerName} onChangeText={setCustomerName} placeholder="Votre nom complet" placeholderTextColor="#8C877D" style={styles.orderInput} />
                 <TextInput value={customerPhone} onChangeText={setCustomerPhone} placeholder="Votre numéro de téléphone" placeholderTextColor="#8C877D" keyboardType="phone-pad" style={styles.orderInput} />
-                <TextInput value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="Commune, quartier et adresse de livraison" placeholderTextColor="#8C877D" style={styles.orderInput} />
+                <TextInput value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="Commune, quartier et adresse précise" placeholderTextColor="#8C877D" style={styles.orderInput} />
                 <TextInput value={orderNote} onChangeText={setOrderNote} placeholder="Précisions (facultatif)" placeholderTextColor="#8C877D" multiline style={[styles.orderInput, styles.orderNoteInput]} />
-                <TouchableOpacity style={styles.orderButton} onPress={sendOrderToWhatsApp}>
-                  <Text style={styles.orderButtonText}>ENVOYER LA COMMANDE SUR WHATSAPP</Text>
+                <Text style={styles.orderFormTitle}>Paiement direct dans l’application</Text>
+                <Text style={styles.cartNotice}>Choisissez la formule correspondant au montant de votre commande. Moyens annoncés : MTN Money, Orange Money, Moov Money, Wave, Djamo et cryptomonnaies, selon les options disponibles sur la page de paiement. NL Food n’affiche pas le nom du prestataire de paiement.</Text>
+                <View style={styles.paymentChoices}>
+                  {([1000, 1500, 2500] as const).map((amount) => (
+                    <TouchableOpacity key={amount} onPress={() => setSelectedPayment(amount)} style={[styles.paymentChoice, selectedPayment === amount && styles.paymentChoiceActive]}>
+                      <Text style={[styles.paymentChoiceTitle, selectedPayment === amount && styles.paymentChoiceTitleActive]}>{amount.toLocaleString("fr-FR")} FCFA</Text>
+                      <Text style={[styles.paymentChoiceDetail, selectedPayment === amount && styles.paymentChoiceTitleActive]}>{amount === 1000 ? "Plat + bouteille d’eau fraîche scellée offerte" : amount === 1500 ? "Formule + eau fraîche et jus frais offerts" : "Formule la plus complète + cannettes fraîches offertes"}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <Text style={styles.cartNotice}>Les frais de livraison éventuels ne sont pas inclus dans le paiement en ligne : ils sont réglés directement au livreur à la réception. Livraison gratuite en zone industrielle de Yopougon, Site ADO et Site Bell Air, ainsi que partout à Abidjan dès 1 500 F d’achat.</Text>
+                <TouchableOpacity style={[styles.orderButton, { opacity: selectedPayment ? 1 : 0.55 }]} disabled={!selectedPayment} onPress={() => {
+                  if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim()) {
+                    Alert.alert("Informations manquantes", "Renseignez votre nom, téléphone et adresse avant de payer.");
+                    return;
+                  }
+                  if (!selectedPayment) return;
+                  const area = deliveryAddress.toLowerCase();
+                  const freeArea = ["zone industrielle", "site ado", "cité ado", "site bell air", "bell air"].some((zone) => area.includes(zone));
+                  const freeDelivery = freeArea || cartMinimum >= 1500;
+                  const receipt = [
+                    "NL FOOD — REÇU DE COMMANDE",
+                    "Client : " + customerName,
+                    "Téléphone : " + customerPhone,
+                    "Adresse : " + deliveryAddress,
+                    ...cartItems.map((dish) => dish.name + " x" + cart[dish.id]),
+                    "Montant estimatif : " + cartMinimum.toLocaleString("fr-FR") + " FCFA",
+                    "Paiement à effectuer : " + selectedPayment.toLocaleString("fr-FR") + " FCFA",
+                    "Livraison : " + (freeDelivery ? "OFFERTE" : "FRAIS À RÉGLER AU LIVREUR"),
+                    "Délai indicatif : 10 à 90 minutes"
+                  ].join("\n");
+                  Alert.alert("Votre reçu NL FOOD", receipt, [
+                    { text: "Continuer vers le paiement", onPress: () => Linking.openURL(PAYMENT_LINKS[selectedPayment]).catch(() => Alert.alert("Erreur", "Impossible d’ouvrir le paiement. Réessayez.")) },
+                    { text: "Fermer", style: "cancel" }
+                  ]);
+                }}>
+                  <Text style={styles.orderButtonText}>GÉNÉRER LE REÇU ET PAYER</Text>
                 </TouchableOpacity>
+                <TouchableOpacity style={styles.orderButton} onPress={() => sendOrderToWhatsApp(true)}>
+                  <Text style={styles.orderButtonText}>J’AI PAYÉ — ENVOYER LE REÇU SUR WHATSAPP</Text>
+                </TouchableOpacity>
+                <Text style={styles.cartNotice}>Après paiement, revenez dans NL Food et signalez-le sur WhatsApp. La commande sera mise en attente de livraison après vérification du paiement par l’équipe NL Garba Chic. Délai estimé : 10 à 90 minutes selon votre localisation.</Text>
                 <Text style={styles.cartNotice}>Votre commande sera envoyée au +225 05 54 31 51 48. Elle ne sera confirmée qu'après validation par NL Food.</Text>
               </>
             )}
@@ -321,6 +354,12 @@ const styles = StyleSheet.create({
   quantityText: { color: "#171717", fontSize: 17, fontWeight: "800" },
   quantityValue: { color: "#171717", fontSize: 13, fontWeight: "900" },
   orderFormTitle: { color: "#191919", fontSize: 15, fontWeight: "900", marginTop: 20, marginBottom: 9 },
+  paymentChoices: { gap: 8, marginTop: 12 },
+  paymentChoice: { borderWidth: 1, borderColor: "#DED9CE", borderRadius: 6, padding: 12, backgroundColor: "#FAF9F6" },
+  paymentChoiceActive: { backgroundColor: "#171717", borderColor: "#F4B51B" },
+  paymentChoiceTitle: { color: "#191919", fontSize: 14, fontWeight: "900" },
+  paymentChoiceTitleActive: { color: "#F4B51B" },
+  paymentChoiceDetail: { color: "#77736B", fontSize: 10, marginTop: 4 },
   deliveryRules: { backgroundColor: "#F5F0E5", padding: 13, borderRadius: 6, marginTop: 14 },
   deliveryRulesTitle: { color: "#A87810", fontSize: 10, fontWeight: "900", marginBottom: 6, letterSpacing: 1 },
   deliveryRulesText: { color: "#514B40", fontSize: 10, lineHeight: 16, marginTop: 3 },
