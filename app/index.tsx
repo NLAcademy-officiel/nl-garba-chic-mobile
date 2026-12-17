@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Alert, Image, Linking, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Image, Linking, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type Category = "Garba" | "Cuisine camerounaise";
@@ -71,6 +71,7 @@ export default function HomeScreen() {
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [orderNote, setOrderNote] = useState("");
   const [selectedPayment, setSelectedPayment] = useState<1000 | 1500 | 2500 | null>(null);
+  const [feedback, setFeedback] = useState<{ title: string; message: string; action?: "payment" } | null>(null);
 
   const visibleDishes = useMemo(
     () => activeCategory === "Tout" ? dishes : dishes.filter((dish) => dish.category === activeCategory),
@@ -87,11 +88,11 @@ export default function HomeScreen() {
 
   const sendOrderToWhatsApp = (paid = false) => {
     if (cartItems.length === 0) {
-      Alert.alert("Panier vide", "Ajoutez au moins un plat avant de passer commande.");
+      setFeedback({ title: "Panier vide", message: "Ajoutez au moins un plat avant de passer commande." });
       return;
     }
     if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim()) {
-      Alert.alert("Informations manquantes", "Veuillez renseigner votre nom, téléphone et adresse avant de continuer.");
+      setFeedback({ title: "Informations manquantes", message: "Veuillez renseigner votre nom, téléphone et adresse avant de continuer." });
       return;
     }
     const area = deliveryAddress.toLowerCase();
@@ -115,7 +116,7 @@ export default function HomeScreen() {
       "Merci de confirmer la réception du paiement et de placer la commande en attente de livraison."
     ].filter(Boolean).join("\n");
     Linking.openURL(`https://wa.me/2250554315148?text=${encodeURIComponent(message)}`)
-      .catch(() => Alert.alert("WhatsApp indisponible", "Contactez le +225 05 54 31 51 48."));
+      .catch(() => setFeedback({ title: "WhatsApp indisponible", message: "Contactez le +225 05 54 31 51 48." }));
   };
 
   const removeFromCart = (id: string) => {
@@ -247,7 +248,7 @@ export default function HomeScreen() {
                 <Text style={styles.cartNotice}>Les frais de livraison éventuels ne sont pas inclus dans le paiement en ligne : ils sont réglés directement au livreur à la réception. Livraison gratuite en zone industrielle de Yopougon, Site ADO et Site Bell Air, ainsi que partout à Abidjan dès 1 500 F d’achat.</Text>
                 <TouchableOpacity style={[styles.orderButton, { opacity: selectedPayment ? 1 : 0.55 }]} disabled={!selectedPayment} onPress={() => {
                   if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim()) {
-                    Alert.alert("Informations manquantes", "Renseignez votre nom, téléphone et adresse avant de payer.");
+                    setFeedback({ title: "Informations manquantes", message: "Renseignez votre nom, téléphone et adresse avant de payer." });
                     return;
                   }
                   if (!selectedPayment) return;
@@ -265,10 +266,7 @@ export default function HomeScreen() {
                     "Livraison : " + (freeDelivery ? "OFFERTE" : "FRAIS À RÉGLER AU LIVREUR"),
                     "Délai indicatif : 10 à 90 minutes"
                   ].join("\n");
-                  Alert.alert("Votre reçu NL FOOD", receipt, [
-                    { text: "Continuer vers le paiement", onPress: () => Linking.openURL(PAYMENT_LINKS[selectedPayment]).catch(() => Alert.alert("Erreur", "Impossible d’ouvrir le paiement. Réessayez.")) },
-                    { text: "Fermer", style: "cancel" }
-                  ]);
+                  setFeedback({ title: "Votre reçu NL FOOD", message: receipt, action: "payment" });
                 }}>
                   <Text style={styles.orderButtonText}>GÉNÉRER LE REÇU ET PAYER</Text>
                 </TouchableOpacity>
@@ -294,6 +292,27 @@ export default function HomeScreen() {
           <Text style={styles.footerText}>La gourmandise, tout simplement.</Text>
         </View>
       </ScrollView>
+      {feedback && (
+        <View style={styles.feedbackOverlay}>
+          <View style={styles.feedbackCard}>
+            <Text style={styles.feedbackTitle}>{feedback.title}</Text>
+            <Text selectable style={styles.feedbackMessage}>{feedback.message}</Text>
+            {feedback.action === "payment" && selectedPayment !== null && (
+              <TouchableOpacity
+                style={styles.feedbackPrimary}
+                onPress={() => Linking.openURL(PAYMENT_LINKS[selectedPayment])
+                  .then(() => setFeedback(null))
+                  .catch(() => setFeedback({ title: "Paiement indisponible", message: "Impossible d’ouvrir la page de paiement. Réessayez ou contactez NL Food sur WhatsApp." }))}
+              >
+                <Text style={styles.feedbackPrimaryText}>CONTINUER VERS LE PAIEMENT</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={styles.feedbackClose} onPress={() => setFeedback(null)}>
+              <Text style={styles.feedbackCloseText}>FERMER</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -375,5 +394,13 @@ const styles = StyleSheet.create({
   deliveryText: { color: "#686257", fontSize: 11, lineHeight: 18, marginTop: 8 },
   footer: { backgroundColor: "#101010", padding: 24, alignItems: "center" },
   footerBrand: { color: "#F4B51B", fontWeight: "900", letterSpacing: 2, fontSize: 13 },
-  footerText: { color: "#A7A197", fontSize: 10, marginTop: 7 }
+  footerText: { color: "#A7A197", fontSize: 10, marginTop: 7 },
+  feedbackOverlay: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 1000, elevation: 20, backgroundColor: "rgba(0,0,0,0.72)", justifyContent: "center", alignItems: "center", padding: 20 },
+  feedbackCard: { width: "100%", maxWidth: 420, maxHeight: "85%", backgroundColor: "#FFFFFF", borderRadius: 12, padding: 20, borderWidth: 2, borderColor: "#F4B51B" },
+  feedbackTitle: { color: "#171717", fontSize: 19, fontWeight: "900", marginBottom: 12 },
+  feedbackMessage: { color: "#514B40", fontSize: 13, lineHeight: 21 },
+  feedbackPrimary: { backgroundColor: "#1F8F50", borderRadius: 5, padding: 15, alignItems: "center", marginTop: 18 },
+  feedbackPrimaryText: { color: "#FFFFFF", fontSize: 11, fontWeight: "900" },
+  feedbackClose: { backgroundColor: "#171717", borderRadius: 5, padding: 13, alignItems: "center", marginTop: 10 },
+  feedbackCloseText: { color: "#F4B51B", fontSize: 11, fontWeight: "900" }
 });
