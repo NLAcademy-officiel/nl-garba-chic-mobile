@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Image, Linking, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import garbaImageBase64 from "../assets/images/dishes/garba-image";
 import {
   CUSTOMER_SERVICE_PHONE,
   ORDER_LABELS,
@@ -25,12 +24,9 @@ const FALLBACK_PRODUCTS: Product[] = [
   { id: "taro", name: "Taro sauce jaune", detail: "Taro accompagné de sa sauce jaune traditionnelle", category: "Cuisine camerounaise", category_label: "CUISINE CAMEROUNAISE", price_xof: 3000, price_label: "3 000 à 4 500 FCFA", available: true, sort_order: 4 }
 ];
 
-const DISH_IMAGES: Record<string, any> = {
-  garba: { uri: `data:image/jpeg;base64,${garbaImageBase64}` },
-  ndole: require("../assets/images/dishes/ndole.jpg"),
-  koki: require("../assets/images/dishes/koki.jpg"),
-  taro: require("../assets/images/dishes/taro-sauce-jaune.jpg")
-};
+// Les images de plats du dépôt sont corrompues : le bloc « NL » aux couleurs de la marque est affiché à la place.
+// Pour ajouter de vraies photos : déposer des JPG valides dans assets/images/dishes et les associer ici par id de plat.
+const DISH_IMAGES: Record<string, any> = {};
 
 type Feedback = { title: string; message: string; links?: { label: string; url: string; primary?: boolean }[] };
 
