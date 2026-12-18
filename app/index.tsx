@@ -7,8 +7,10 @@ import {
   PAYMENT_LABELS,
   WHATSAPP_NUMBER,
   createOrder,
+  declarePayment,
   fetchProducts,
   trackOrder,
+  type CreateOrderResult,
   type Product,
   type TrackResult
 } from "../lib/api";
@@ -16,21 +18,59 @@ import {
 const categories = ["Tout", "Garba", "Cuisine camerounaise"] as const;
 const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}`;
 
+// Livraison : 1 500 F partout à Abidjan, gratuite dans ces trois zones (le serveur recalcule toujours les frais).
+const DELIVERY_FEE = 1500;
+const ZONES = [
+  { id: "yopougon_zi", label: "Zone industrielle de Yopougon", free: true },
+  { id: "site_ado", label: "Site ADO", free: true },
+  { id: "site_bell_air", label: "Site Bell Air", free: true },
+  { id: "autre", label: "Autre quartier d'Abidjan", free: false }
+] as const;
+
 // Menu de secours si le serveur est injoignable (lecture seule : le serveur recalcule toujours les prix à la commande).
 const FALLBACK_PRODUCTS: Product[] = [
-  { id: "garba", name: "Garba traditionnel", detail: "Attiéké, thon, alloco, piment et crudités fraîches.", category: "Garba", category_label: "SPÉCIALITÉ IVOIRIENNE", price_xof: 1000, price_label: "À partir de 1 000 FCFA", available: true, sort_order: 1 },
-  { id: "ndole", name: "Ndolé", detail: "Feuilles de ndolé, crevettes et accompagnement", category: "Cuisine camerounaise", category_label: "CUISINE CAMEROUNAISE", price_xof: 3000, price_label: "3 000 à 4 500 FCFA", available: true, sort_order: 2 },
-  { id: "koki", name: "Koki", detail: "Gâteau de haricots traditionnel, servi avec plantain", category: "Cuisine camerounaise", category_label: "CUISINE CAMEROUNAISE", price_xof: 3000, price_label: "3 000 à 4 500 FCFA", available: true, sort_order: 3 },
-  { id: "taro", name: "Taro sauce jaune", detail: "Taro accompagné de sa sauce jaune traditionnelle", category: "Cuisine camerounaise", category_label: "CUISINE CAMEROUNAISE", price_xof: 3000, price_label: "3 000 à 4 500 FCFA", available: true, sort_order: 4 }
+  { id: "garba-1000", name: "Garba · Formule 1 000 F", detail: "Attiéké, thon, alloco, piment et crudités fraîches. 1 bouteille d’eau fraîche scellée offerte.", category: "Garba", category_label: "SPÉCIALITÉ IVOIRIENNE", price_xof: 1000, price_label: "1 000 FCFA", available: true, sort_order: 1 },
+  { id: "garba-1500", name: "Garba · Formule 1 500 F", detail: "Attiéké, thon, alloco, piment et crudités fraîches. 1 bouteille d’eau fraîche + 1 jus frais offerts.", category: "Garba", category_label: "SPÉCIALITÉ IVOIRIENNE", price_xof: 1500, price_label: "1 500 FCFA", available: true, sort_order: 2 },
+  { id: "garba-2500", name: "Garba · Formule 2 500 F", detail: "Attiéké, thon, alloco, piment et crudités fraîches. 1 bouteille d’eau fraîche + cannettes fraîches offertes.", category: "Garba", category_label: "SPÉCIALITÉ IVOIRIENNE", price_xof: 2500, price_label: "2 500 FCFA", available: true, sort_order: 3 },
+  { id: "ndole", name: "Ndolé", detail: "Feuilles de ndolé, crevettes et accompagnement", category: "Cuisine camerounaise", category_label: "CUISINE CAMEROUNAISE", price_xof: 3000, price_label: "3 000 à 4 500 FCFA", available: true, sort_order: 4 },
+  { id: "koki", name: "Koki", detail: "Gâteau de haricots traditionnel, servi avec plantain", category: "Cuisine camerounaise", category_label: "CUISINE CAMEROUNAISE", price_xof: 3000, price_label: "3 000 à 4 500 FCFA", available: true, sort_order: 5 },
+  { id: "taro", name: "Taro sauce jaune", detail: "Taro accompagné de sa sauce jaune traditionnelle", category: "Cuisine camerounaise", category_label: "CUISINE CAMEROUNAISE", price_xof: 3000, price_label: "3 000 à 4 500 FCFA", available: true, sort_order: 6 }
 ];
 
 // Les images de plats du dépôt sont corrompues : le bloc « NL » aux couleurs de la marque est affiché à la place.
 // Pour ajouter de vraies photos : déposer des JPG valides dans assets/images/dishes et les associer ici par id de plat.
 const DISH_IMAGES: Record<string, any> = {};
 
-type Feedback = { title: string; message: string; links?: { label: string; url: string; primary?: boolean }[] };
+type OrderSummary = CreateOrderResult & { name: string; phone: string; address: string; note: string };
 
 const fcfa = (n: number) => `${n.toLocaleString("fr-FR")} FCFA`;
+
+function receiptText(o: OrderSummary): string {
+  const online = o.payment_links.length > 0;
+  return [
+    `NL FOOD — REÇU DE COMMANDE n°${o.order_number}`,
+    `Date : ${new Date(o.created_at).toLocaleString("fr-FR")}`,
+    "",
+    `Client : ${o.name}`,
+    `Téléphone : ${o.phone}`,
+    `Livraison : ${o.delivery_zone_label} — ${o.address}`,
+    o.note ? `Précisions : ${o.note}` : "",
+    "",
+    ...o.lines.map((l) => `• ${l.name} x${l.quantity} — ${fcfa(l.line_total_xof)}`),
+    "",
+    `Sous-total : ${fcfa(o.subtotal_xof)}`,
+    `Frais de livraison : ${o.delivery_free ? "OFFERTS" : fcfa(o.delivery_fee_xof)}`,
+    `TOTAL : ${fcfa(o.total_xof)}`,
+    "",
+    online
+      ? `Paiement SasPay de ${fcfa(o.payable_online_xof)} effectué (déclaré par le client, à vérifier par NL Food).`
+      : "Montant des plats à confirmer par NL Food avant paiement.",
+    o.delivery_free ? "" : `Frais de livraison (${fcfa(o.delivery_fee_xof)}) à régler au livreur à la réception.`,
+    `Délai de livraison : ${o.delivery_eta}.`,
+    "",
+    "Merci de confirmer ma commande."
+  ].filter((line, i, arr) => line !== "" || (i > 0 && arr[i - 1] !== "")).join("\n");
+}
 
 export default function HomeScreen() {
   const [products, setProducts] = useState<Product[]>(FALLBACK_PRODUCTS);
@@ -41,9 +81,12 @@ export default function HomeScreen() {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [zoneId, setZoneId] = useState<string | null>(null);
   const [orderNote, setOrderNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
+  const [order, setOrder] = useState<OrderSummary | null>(null);
+  const [step, setStep] = useState<"pay" | "receipt">("pay");
   const [trackNumber, setTrackNumber] = useState("");
   const [trackPhone, setTrackPhone] = useState("");
   const [tracking, setTracking] = useState(false);
@@ -66,6 +109,8 @@ export default function HomeScreen() {
   const cartItems = products.filter((dish) => (cart[dish.id] ?? 0) > 0);
   const cartCount = Object.values(cart).reduce((total, quantity) => total + quantity, 0);
   const cartMinimum = cartItems.reduce((total, dish) => total + dish.price_xof * (cart[dish.id] ?? 0), 0);
+  const zone = ZONES.find((z) => z.id === zoneId) ?? null;
+  const feePreview = zone ? (zone.free ? 0 : DELIVERY_FEE) : null;
 
   const addToCart = (id: string) => {
     setCart((current) => ({ ...current, [id]: Math.min((current[id] ?? 0) + 1, 20) }));
@@ -80,14 +125,22 @@ export default function HomeScreen() {
     });
   };
 
+  const openLink = (url: string) => {
+    Linking.openURL(url).catch(() => setNotice({ title: "Lien indisponible", message: `Impossible d'ouvrir le lien. Contactez NL Food au ${CUSTOMER_SERVICE_PHONE}.` }));
+  };
+
   const submitOrder = async () => {
     if (submitting) return;
     if (cartItems.length === 0) {
-      setFeedback({ title: "Panier vide", message: "Ajoutez au moins un plat avant de commander." });
+      setNotice({ title: "Panier vide", message: "Ajoutez au moins un plat avant de commander." });
       return;
     }
     if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim()) {
-      setFeedback({ title: "Informations manquantes", message: "Renseignez votre nom, votre téléphone et votre adresse de livraison." });
+      setNotice({ title: "Informations manquantes", message: "Renseignez votre nom, votre téléphone et votre adresse de livraison." });
+      return;
+    }
+    if (!zone) {
+      setNotice({ title: "Zone de livraison", message: "Choisissez votre zone de livraison pour calculer les frais." });
       return;
     }
     setSubmitting(true);
@@ -96,33 +149,31 @@ export default function HomeScreen() {
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
         delivery_address: deliveryAddress.trim(),
+        delivery_zone: zone.id,
         customer_note: orderNote.trim(),
         items: cartItems.map((dish) => ({ id: dish.id, quantity: cart[dish.id] }))
       });
-      const wa = `${WHATSAPP_URL}?text=${encodeURIComponent(`Bonjour NL Food, ma commande n°${result.order_number} (${fcfa(result.total_xof)}) est enregistrée. Merci de la confirmer.`)}`;
-      const links: Feedback["links"] = [];
-      if (result.payment_link) links.push({ label: `PAYER ${fcfa(result.total_xof)} (SASPAY)`, url: result.payment_link, primary: true });
-      links.push({ label: "ENVOYER MA COMMANDE SUR WHATSAPP", url: wa, primary: !result.payment_link });
-      const lines = [
-        `Total : ${fcfa(result.total_xof)}`,
-        result.payment_link
-          ? "Vous pouvez payer maintenant avec le lien sécurisé SasPay. Votre commande sera confirmée après vérification du paiement par l'équipe NL Food."
-          : "Le montant exact de votre commande vous sera confirmé par NL Food (portions variables) avant le paiement. Écrivez-nous sur WhatsApp avec votre numéro de commande.",
-        result.delivery_free ? "Livraison offerte." : "Livraison : frais à régler au livreur à la réception.",
-        "Délai indicatif : 10 à 90 minutes selon la localisation.",
-        `Notez votre numéro n°${result.order_number} pour suivre la commande.`
-      ];
       setTrackNumber(String(result.order_number));
       setTrackPhone(customerPhone.trim());
+      setOrder({ ...result, name: customerName.trim(), phone: customerPhone.trim(), address: deliveryAddress.trim(), note: orderNote.trim() });
+      setStep("pay");
       setCart({});
       setOrderNote("");
       setCartOpen(false);
-      setFeedback({ title: `Commande n°${result.order_number} enregistrée`, message: lines.join("\n\n"), links });
     } catch (error) {
-      setFeedback({ title: "Commande non envoyée", message: error instanceof Error ? error.message : "Réessayez dans un instant ou contactez-nous sur WhatsApp." });
+      setNotice({ title: "Commande non envoyée", message: error instanceof Error ? error.message : "Réessayez dans un instant ou contactez-nous sur WhatsApp." });
     } finally {
       setSubmitting(false);
     }
+  };
+
+  // Le client indique qu'il a payé : on affiche le reçu et WhatsApp s'ouvre automatiquement avec le reçu.
+  // Cela ne confirme pas le paiement : NL Food le vérifie puis confirme la commande depuis son tableau de bord.
+  const showReceipt = () => {
+    if (!order) return;
+    openLink(`${WHATSAPP_URL}?text=${encodeURIComponent(receiptText(order))}`);
+    if (order.payment_links.length > 0) declarePayment(order.order_number, order.phone).catch(() => undefined);
+    setStep("receipt");
   };
 
   const submitTracking = async () => {
@@ -142,10 +193,6 @@ export default function HomeScreen() {
     } finally {
       setTracking(false);
     }
-  };
-
-  const openLink = (url: string) => {
-    Linking.openURL(url).catch(() => setFeedback({ title: "Lien indisponible", message: `Impossible d'ouvrir le lien. Contactez NL Food au ${CUSTOMER_SERVICE_PHONE}.` }));
   };
 
   return (
@@ -175,9 +222,10 @@ export default function HomeScreen() {
 
         <View style={styles.section}>
           <View style={styles.benefits}>
-            <Text style={styles.benefitTitle}>VOS AVANTAGES NL FOOD</Text>
-            <Text style={styles.benefitText}>Dès 1 000 F : 1 bouteille d’eau fraîche scellée offerte.</Text>
-            <Text style={styles.benefitText}>Dès 1 500 F : 1 bouteille d’eau fraîche + 1 jus frais offerts.</Text>
+            <Text style={styles.benefitTitle}>VOS FORMULES GARBA</Text>
+            <Text style={styles.benefitText}>1 000 F : 1 bouteille d’eau fraîche scellée offerte.</Text>
+            <Text style={styles.benefitText}>1 500 F : 1 bouteille d’eau fraîche + 1 jus frais offerts.</Text>
+            <Text style={styles.benefitText}>2 500 F : 1 bouteille d’eau fraîche + cannettes fraîches offertes.</Text>
           </View>
           <View style={styles.sectionHeading}>
             <View>
@@ -242,24 +290,39 @@ export default function HomeScreen() {
                     </View>
                   </View>
                 ))}
-                <Text style={styles.cartEstimate}>Estimation minimale : {fcfa(cartMinimum)}</Text>
-                <Text style={styles.cartNotice}>Le total définitif dépend de la portion choisie. NL Food vous le confirme avant tout paiement lorsque le prix est variable.</Text>
                 <View style={styles.deliveryRules}>
                   <Text style={styles.deliveryRulesTitle}>LIVRAISON NL FOOD</Text>
+                  <Text style={styles.deliveryRulesText}>Frais de livraison : 1 500 F partout à Abidjan.</Text>
                   <Text style={styles.deliveryRulesText}>Gratuite dans la zone industrielle de Yopougon, à Site ADO et à Site Bell Air.</Text>
-                  <Text style={styles.deliveryRulesText}>Dès 1 500 F d’achat : livraison gratuite partout à Abidjan.</Text>
-                  <Text style={styles.deliveryRulesText}>En dessous de 1 500 F hors zones gratuites : frais à payer au livreur à la réception.</Text>
-                  <Text style={styles.deliveryRulesText}>Délai estimé : 10 à 90 minutes selon votre localisation.</Text>
+                  <Text style={styles.deliveryRulesText}>Délai : 10 à 90 minutes selon votre zone.</Text>
                 </View>
                 <Text style={styles.orderFormTitle}>Vos coordonnées de livraison</Text>
                 <TextInput value={customerName} onChangeText={setCustomerName} placeholder="Votre nom complet" placeholderTextColor="#8C877D" style={styles.orderInput} />
                 <TextInput value={customerPhone} onChangeText={setCustomerPhone} placeholder="Votre numéro de téléphone" placeholderTextColor="#8C877D" keyboardType="phone-pad" style={styles.orderInput} />
-                <TextInput value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="Commune, quartier et adresse précise" placeholderTextColor="#8C877D" style={styles.orderInput} />
+                <Text style={rc.zoneLabel}>Votre zone de livraison</Text>
+                <View style={rc.zoneRow}>
+                  {ZONES.map((z) => {
+                    const selected = zoneId === z.id;
+                    return (
+                      <TouchableOpacity key={z.id} onPress={() => setZoneId(z.id)} style={[styles.category, selected && styles.categoryActive]}>
+                        <Text style={[styles.categoryText, selected && styles.categoryTextActive]}>{z.label}{z.free ? " · gratuit" : ""}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                <TextInput value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="Quartier et adresse précise (repères)" placeholderTextColor="#8C877D" style={styles.orderInput} />
                 <TextInput value={orderNote} onChangeText={setOrderNote} placeholder="Précisions (facultatif)" placeholderTextColor="#8C877D" multiline style={[styles.orderInput, styles.orderNoteInput]} />
+
+                <View style={rc.sumBox}>
+                  <View style={rc.sumRow}><Text style={rc.sumLabel}>Sous-total</Text><Text style={rc.sumValue}>{fcfa(cartMinimum)}</Text></View>
+                  <View style={rc.sumRow}><Text style={rc.sumLabel}>Livraison</Text><Text style={rc.sumValue}>{feePreview === null ? "choisissez la zone" : feePreview === 0 ? "Offerte" : fcfa(feePreview)}</Text></View>
+                  <View style={rc.sumRow}><Text style={rc.sumTotal}>Total</Text><Text style={rc.sumTotal}>{feePreview === null ? "—" : fcfa(cartMinimum + feePreview)}</Text></View>
+                </View>
+                <Text style={styles.cartNotice}>Pour les plats à prix variable (cuisine camerounaise), NL Food confirme le montant exact avant le paiement.</Text>
                 <TouchableOpacity style={[styles.orderButton, { opacity: submitting ? 0.6 : 1 }]} disabled={submitting} onPress={submitOrder}>
                   {submitting ? <ActivityIndicator color="#101010" /> : <Text style={styles.orderButtonText}>VALIDER MA COMMANDE</Text>}
                 </TouchableOpacity>
-                <Text style={styles.cartNotice}>Votre commande est enregistrée immédiatement. Une commande n'est confirmée qu'après vérification du paiement par l'équipe NL Food.</Text>
+                <Text style={styles.cartNotice}>Votre commande est enregistrée immédiatement. Elle est confirmée par NL Food après vérification du paiement.</Text>
               </>
             )}
           </View>
@@ -295,21 +358,91 @@ export default function HomeScreen() {
           <Text style={styles.footerText}>La gourmandise, tout simplement.</Text>
         </View>
       </ScrollView>
-      {feedback && (
+
+      {notice && (
         <View style={styles.feedbackOverlay}>
           <View style={styles.feedbackCard}>
-            <Text style={styles.feedbackTitle}>{feedback.title}</Text>
-            <ScrollView>
-              <Text selectable style={styles.feedbackMessage}>{feedback.message}</Text>
-            </ScrollView>
-            {feedback.links?.map((link) => (
-              <TouchableOpacity key={link.url} style={link.primary ? styles.feedbackPrimary : styles.feedbackClose} onPress={() => openLink(link.url)}>
-                <Text style={link.primary ? styles.feedbackPrimaryText : styles.feedbackCloseText}>{link.label}</Text>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity style={styles.feedbackClose} onPress={() => setFeedback(null)}>
+            <Text style={styles.feedbackTitle}>{notice.title}</Text>
+            <Text selectable style={styles.feedbackMessage}>{notice.message}</Text>
+            <TouchableOpacity style={styles.feedbackClose} onPress={() => setNotice(null)}>
               <Text style={styles.feedbackCloseText}>FERMER</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {order && (
+        <View style={styles.feedbackOverlay}>
+          <View style={styles.feedbackCard}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {step === "pay" ? (
+                <>
+                  <Text style={styles.feedbackTitle}>Commande n°{order.order_number} enregistrée</Text>
+                  {order.lines.map((l) => <Text key={l.id} style={styles.feedbackMessage}>• {l.name} x{l.quantity} — {fcfa(l.line_total_xof)}</Text>)}
+                  <View style={rc.sumBox}>
+                    <View style={rc.sumRow}><Text style={rc.sumLabel}>Sous-total</Text><Text style={rc.sumValue}>{fcfa(order.subtotal_xof)}</Text></View>
+                    <View style={rc.sumRow}><Text style={rc.sumLabel}>Livraison ({order.delivery_zone_label})</Text><Text style={rc.sumValue}>{order.delivery_free ? "Offerte" : fcfa(order.delivery_fee_xof)}</Text></View>
+                    <View style={rc.sumRow}><Text style={rc.sumTotal}>Total</Text><Text style={rc.sumTotal}>{fcfa(order.total_xof)}</Text></View>
+                  </View>
+                  {order.payment_links.length > 0 ? (
+                    <>
+                      <Text style={styles.feedbackMessage}>
+                        Payez vos plats ({fcfa(order.payable_online_xof)}) avec SasPay{order.payment_links.length > 1 ? `, en ${order.payment_links.length} paiements, un par formule` : ""}. {order.delivery_free ? "" : `Les frais de livraison (${fcfa(order.delivery_fee_xof)}) se règlent au livreur à la réception.`}
+                      </Text>
+                      {order.payment_links.map((link, index) => (
+                        <TouchableOpacity key={`${link.url}-${index}`} style={styles.feedbackPrimary} onPress={() => openLink(link.url)}>
+                          <Text style={styles.feedbackPrimaryText}>PAYER {fcfa(link.amount)}{order.payment_links.length > 1 ? `  (${index + 1}/${order.payment_links.length})` : ""}</Text>
+                        </TouchableOpacity>
+                      ))}
+                      <Text style={rc.hint}>Une fois le paiement effectué, revenez ici et appuyez sur le bouton ci-dessous.</Text>
+                      <TouchableOpacity style={styles.feedbackClose} onPress={showReceipt}>
+                        <Text style={styles.feedbackCloseText}>J'AI PAYÉ — OBTENIR MON REÇU</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={styles.feedbackMessage}>Le montant exact des plats vous sera confirmé par NL Food avant le paiement. Obtenez votre reçu et envoyez-le sur WhatsApp.</Text>
+                      <TouchableOpacity style={styles.feedbackPrimary} onPress={showReceipt}>
+                        <Text style={styles.feedbackPrimaryText}>OBTENIR MON REÇU (WHATSAPP)</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <View style={rc.ticket}>
+                    <Text style={rc.ticketBrand}>NL FOOD</Text>
+                    <Text style={rc.ticketTitle}>REÇU DE COMMANDE n°{order.order_number}</Text>
+                    <Text style={rc.ticketSmall}>{new Date(order.created_at).toLocaleString("fr-FR")}</Text>
+                    <View style={rc.dash} />
+                    <Text style={rc.ticketLine}>{order.name} · {order.phone}</Text>
+                    <Text style={rc.ticketLine}>{order.delivery_zone_label} — {order.address}</Text>
+                    <View style={rc.dash} />
+                    {order.lines.map((l) => (
+                      <View key={l.id} style={rc.sumRow}><Text style={rc.ticketLine}>{l.name} x{l.quantity}</Text><Text style={rc.ticketLine}>{fcfa(l.line_total_xof)}</Text></View>
+                    ))}
+                    <View style={rc.dash} />
+                    <View style={rc.sumRow}><Text style={rc.ticketLine}>Sous-total</Text><Text style={rc.ticketLine}>{fcfa(order.subtotal_xof)}</Text></View>
+                    <View style={rc.sumRow}><Text style={rc.ticketLine}>Frais de livraison</Text><Text style={rc.ticketLine}>{order.delivery_free ? "OFFERTS" : fcfa(order.delivery_fee_xof)}</Text></View>
+                    <View style={rc.sumRow}><Text style={rc.ticketTotal}>TOTAL</Text><Text style={rc.ticketTotal}>{fcfa(order.total_xof)}</Text></View>
+                    <View style={rc.dash} />
+                    <Text style={rc.ticketSmall}>
+                      {order.payment_links.length > 0 ? `Paiement SasPay déclaré : ${fcfa(order.payable_online_xof)}. ` : "Montant des plats à confirmer. "}
+                      {order.delivery_free ? "" : `Livraison ${fcfa(order.delivery_fee_xof)} à régler au livreur. `}
+                      Livraison en {order.delivery_eta}.
+                    </Text>
+                    <Text style={rc.ticketStatus}>En attente de confirmation par NL Food</Text>
+                  </View>
+                  <Text style={rc.hint}>WhatsApp s'est ouvert avec ce reçu : appuyez sur « Envoyer ». NL Food vérifie votre paiement puis confirme « commande effectuée avec succès ». Suivez-la avec le numéro n°{order.order_number}.</Text>
+                  <TouchableOpacity style={styles.feedbackPrimary} onPress={() => openLink(`${WHATSAPP_URL}?text=${encodeURIComponent(receiptText(order))}`)}>
+                    <Text style={styles.feedbackPrimaryText}>ROUVRIR WHATSAPP AVEC LE REÇU</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+              <TouchableOpacity style={styles.feedbackClose} onPress={() => { setOrder(null); setStep("pay"); }}>
+                <Text style={styles.feedbackCloseText}>FERMER</Text>
+              </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       )}
@@ -415,4 +548,23 @@ const more = StyleSheet.create({
   trackResult: { backgroundColor: "#F5F0E5", borderRadius: 6, padding: 13, marginTop: 12, borderLeftWidth: 4, borderLeftColor: "#F4B51B" },
   trackResultTitle: { color: "#171717", fontSize: 13, fontWeight: "900" },
   trackResultLine: { color: "#514B40", fontSize: 12, lineHeight: 19, marginTop: 4 }
+});
+
+const rc = StyleSheet.create({
+  zoneLabel: { color: "#191919", fontSize: 12, fontWeight: "800", marginTop: 14 },
+  zoneRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
+  sumBox: { backgroundColor: "#F5F0E5", borderRadius: 6, padding: 13, marginTop: 14 },
+  sumRow: { flexDirection: "row", justifyContent: "space-between", gap: 10, marginTop: 4 },
+  sumLabel: { color: "#514B40", fontSize: 12, flexShrink: 1 },
+  sumValue: { color: "#171717", fontSize: 12, fontWeight: "800" },
+  sumTotal: { color: "#171717", fontSize: 14, fontWeight: "900", marginTop: 4 },
+  hint: { color: "#77736B", fontSize: 11, lineHeight: 17, marginTop: 12 },
+  ticket: { backgroundColor: "#FFFDF6", borderWidth: 2, borderStyle: "dashed", borderColor: "#C68A12", borderRadius: 8, padding: 16 },
+  ticketBrand: { color: "#C68A12", fontSize: 15, fontWeight: "900", letterSpacing: 2, textAlign: "center" },
+  ticketTitle: { color: "#171717", fontSize: 13, fontWeight: "900", textAlign: "center", marginTop: 6 },
+  ticketSmall: { color: "#514B40", fontSize: 11, lineHeight: 17, textAlign: "center", marginTop: 6 },
+  ticketLine: { color: "#191919", fontSize: 12, lineHeight: 18, flexShrink: 1 },
+  ticketTotal: { color: "#171717", fontSize: 15, fontWeight: "900", marginTop: 4 },
+  ticketStatus: { color: "#171717", backgroundColor: "#F4B51B", fontSize: 11, fontWeight: "900", textAlign: "center", paddingVertical: 8, borderRadius: 4, marginTop: 12 },
+  dash: { borderTopWidth: 1, borderStyle: "dashed", borderColor: "#C9C4BA", marginVertical: 10 }
 });

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
+  ADMIN_EMAIL,
   ORDER_LABELS,
   PAYMENT_LABELS,
   adminLogin,
@@ -19,7 +20,6 @@ type Draft = { price: string; label: string };
 
 export default function AdminScreen() {
   const [token, setToken] = useState<string | null>(null);
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [tab, setTab] = useState<"orders" | "menu">("orders");
   const [orders, setOrders] = useState<OrderRow[]>([]);
@@ -53,11 +53,11 @@ export default function AdminScreen() {
   }, [fail]);
 
   const login = async () => {
-    if (!email.trim() || !password) { setMessage("Entrez votre email et votre mot de passe."); return; }
+    if (!password) { setMessage("Entrez votre mot de passe."); return; }
     setBusy(true);
     setMessage("");
     try {
-      const t = await adminLogin(email, password);
+      const t = await adminLogin(password);
       setToken(t);
       setPassword("");
       await load(t);
@@ -107,7 +107,7 @@ export default function AdminScreen() {
       paid: orders.filter((o) => o.payment_status === "paid").length,
       preparing: orders.filter((o) => o.order_status === "preparing").length,
       delivered: orders.filter((o) => o.order_status === "delivered").length,
-      revenue: orders.filter((o) => o.payment_status === "paid" && o.order_status !== "cancelled").reduce((s, o) => s + o.total_xof, 0),
+      revenue: orders.filter((o) => o.payment_status === "paid" && o.order_status !== "cancelled").reduce((s, o) => s + (o.payment_amount_xof ?? 0), 0),
       top: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3)
     };
   }, [orders]);
@@ -119,7 +119,7 @@ export default function AdminScreen() {
         <View style={s.loginWrap}>
           <Text style={s.brand}>NL FOOD</Text>
           <Text style={s.loginTitle}>Espace administrateur</Text>
-          <TextInput value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor="#8C877D" autoCapitalize="none" keyboardType="email-address" style={s.input} />
+          <Text style={s.fixedEmail}>{ADMIN_EMAIL}</Text>
           <TextInput value={password} onChangeText={setPassword} placeholder="Mot de passe" placeholderTextColor="#8C877D" secureTextEntry style={s.input} onSubmitEditing={login} />
           <TouchableOpacity style={[s.gold, { opacity: busy ? 0.6 : 1 }]} disabled={busy} onPress={login}>
             {busy ? <ActivityIndicator color="#101010" /> : <Text style={s.goldText}>SE CONNECTER</Text>}
@@ -148,7 +148,7 @@ export default function AdminScreen() {
           {([["Commandes", stats.total], ["À confirmer", stats.waiting], ["Payées", stats.paid], ["En préparation", stats.preparing], ["Livrées", stats.delivered]] as const).map(([label, value]) => (
             <View key={label} style={s.stat}><Text style={s.statValue}>{value}</Text><Text style={s.statLabel}>{label}</Text></View>
           ))}
-          <View style={[s.stat, s.statWide]}><Text style={s.statValue}>{fcfa(stats.revenue)}</Text><Text style={s.statLabel}>Encaissé (paiements marqués vérifiés)</Text></View>
+          <View style={[s.stat, s.statWide]}><Text style={s.statValue}>{fcfa(stats.revenue)}</Text><Text style={s.statLabel}>Encaissé en ligne (paiements vérifiés)</Text></View>
         </View>
         {stats.top.length > 0 && <Text style={s.top}>Plus commandés : {stats.top.map(([n, q]) => `${n} (${q})`).join(" · ")}</Text>}
 
@@ -173,13 +173,16 @@ export default function AdminScreen() {
               <Text style={s.line}>{o.delivery_address}</Text>
               {(o.order_items ?? []).map((i) => <Text key={i.id} style={s.item}>• {i.name} x{i.quantity} — {fcfa(i.line_total_xof)}</Text>)}
               {o.customer_note ? <Text style={s.note}>Note : {o.customer_note}</Text> : null}
+              <Text style={s.item}>Sous-total : {fcfa(o.subtotal_xof)} · Livraison : {o.delivery_fee_xof === 0 ? "offerte" : fcfa(o.delivery_fee_xof)}</Text>
               <Text style={s.total}>Total : {fcfa(o.total_xof)}</Text>
+              {o.payment_amount_xof ? <Text style={s.item}>Paiement en ligne attendu (SasPay) : {fcfa(o.payment_amount_xof)}</Text> : <Text style={s.item}>Montant des plats à confirmer avec le client</Text>}
+              {o.customer_declared_paid_at && o.payment_status === "pending" ? <Text style={s.declared}>CLIENT DÉCLARE AVOIR PAYÉ · vérifiez dans SasPay</Text> : null}
               <Text style={s.badge}>{ORDER_LABELS[o.order_status] ?? o.order_status} · {PAYMENT_LABELS[o.payment_status] ?? o.payment_status}</Text>
               {!closed && (
                 <View style={s.rowWrap}>
                   {o.payment_status === "pending" && (
                     <TouchableOpacity style={s.gold} disabled={busy} onPress={() => update(o, { payment_status: "paid", order_status: o.order_status === "pending_confirmation" ? "paid_waiting_delivery" : o.order_status })}>
-                      <Text style={s.goldText}>PAIEMENT VÉRIFIÉ</Text>
+                      <Text style={s.goldText}>PAIEMENT VÉRIFIÉ : COMMANDE EFFECTUÉE AVEC SUCCÈS</Text>
                     </TouchableOpacity>
                   )}
                   {o.order_status !== "preparing" && <TouchableOpacity style={s.dark} disabled={busy} onPress={() => update(o, { order_status: "preparing" })}><Text style={s.darkText}>EN PRÉPARATION</Text></TouchableOpacity>}
@@ -252,6 +255,8 @@ const s = StyleSheet.create({
   line: { color: "#191919", fontSize: 12, marginTop: 5 },
   item: { color: "#514B40", fontSize: 12, marginTop: 3 },
   note: { color: "#8A6B32", fontSize: 11, marginTop: 6 },
+  fixedEmail: { color: "#F4B51B", fontSize: 14, fontWeight: "800", marginBottom: 6 },
+  declared: { color: "#101010", backgroundColor: "#F4B51B", fontSize: 10, fontWeight: "900", paddingHorizontal: 10, paddingVertical: 7, borderRadius: 4, marginTop: 8, alignSelf: "flex-start" },
   link: { color: "#A87810", fontSize: 12, fontWeight: "800", textDecorationLine: "underline" },
   total: { color: "#171717", fontSize: 14, fontWeight: "900", marginTop: 8 },
   badge: { color: "#514B40", fontSize: 11, marginTop: 4 },

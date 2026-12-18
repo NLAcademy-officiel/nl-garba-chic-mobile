@@ -18,7 +18,11 @@ export type Product = {
   price_label: string;
   available: boolean;
   sort_order: number;
+  payment_link?: string | null;
 };
+
+// Un seul compte administrateur est autorisé (la sécurité est aussi appliquée côté base de données).
+export const ADMIN_EMAIL = "melchiorfogue@gmail.com";
 
 export type OrderRow = {
   id: string;
@@ -27,7 +31,12 @@ export type OrderRow = {
   customer_phone: string;
   delivery_address: string;
   order_items: { id: string; name: string; quantity: number; unit_price_xof: number; line_total_xof: number }[];
+  subtotal_xof: number;
+  delivery_fee_xof: number;
   total_xof: number;
+  payment_amount_xof: number | null;
+  delivery_zone: string | null;
+  customer_declared_paid_at: string | null;
   payment_status: "pending" | "paid" | "failed" | "refunded";
   order_status: "pending_confirmation" | "paid_waiting_delivery" | "preparing" | "out_for_delivery" | "delivered" | "cancelled";
   customer_note: string | null;
@@ -42,7 +51,7 @@ export const PAYMENT_LABELS: Record<string, string> = {
 };
 export const ORDER_LABELS: Record<string, string> = {
   pending_confirmation: "En attente de confirmation",
-  paid_waiting_delivery: "Payée, en attente de livraison",
+  paid_waiting_delivery: "Commande effectuée avec succès, en attente de livraison",
   preparing: "En préparation",
   out_for_delivery: "En livraison",
   delivered: "Livrée",
@@ -77,16 +86,36 @@ export type CreateOrderInput = {
   customer_name: string;
   customer_phone: string;
   delivery_address: string;
+  delivery_zone: string;
   customer_note: string;
   items: { id: string; quantity: number }[];
 };
-export type CreateOrderResult = { order_number: number; total_xof: number; delivery_free: boolean; payment_link: string | null };
+export type OrderLine = { id: string; name: string; quantity: number; unit_price_xof: number; line_total_xof: number };
+export type PaymentLink = { amount: number; url: string; label: string };
+export type CreateOrderResult = {
+  order_number: number;
+  created_at: string;
+  lines: OrderLine[];
+  subtotal_xof: number;
+  delivery_fee_xof: number;
+  delivery_free: boolean;
+  delivery_zone_label: string;
+  total_xof: number;
+  payable_online_xof: number;
+  payment_links: PaymentLink[];
+  delivery_eta: string;
+};
 
 export async function createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
   const res = await request(`${FUNCTIONS_URL}/create-order`, { method: "POST", headers: publicHeaders, body: JSON.stringify(input) }, 20000);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error || "La commande n'a pas pu être enregistrée.");
   return data as CreateOrderResult;
+}
+
+export async function declarePayment(order_number: number, customer_phone: string): Promise<void> {
+  // Signale à NL Food que le client dit avoir payé. Ne confirme jamais le paiement.
+  await request(`${FUNCTIONS_URL}/declare-payment`, { method: "POST", headers: publicHeaders, body: JSON.stringify({ order_number, customer_phone }) });
 }
 
 export type TrackResult = { order_number: number; total_xof: number; payment_status: string; order_status: string; created_at: string };
@@ -100,10 +129,10 @@ export async function trackOrder(order_number: number, customer_phone: string): 
 
 // ----- Administration (compte Supabase Auth autorisé dans la table admin_emails) -----
 
-export async function adminLogin(email: string, password: string): Promise<string> {
-  const res = await request(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: "POST", headers: publicHeaders, body: JSON.stringify({ email: email.trim(), password }) });
+export async function adminLogin(password: string): Promise<string> {
+  const res = await request(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: "POST", headers: publicHeaders, body: JSON.stringify({ email: ADMIN_EMAIL, password }) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data?.access_token) throw new Error("Email ou mot de passe incorrect.");
+  if (!res.ok || !data?.access_token) throw new Error("Mot de passe incorrect.");
   return data.access_token as string;
 }
 
