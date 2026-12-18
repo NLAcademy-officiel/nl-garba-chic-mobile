@@ -250,6 +250,10 @@ export default function HomeScreen() {
                     setFeedback({ title: "Informations manquantes", message: "Renseignez votre nom, téléphone et adresse avant de payer." });
                     return;
                   }
+                  if (cartItems.some((dish) => dish.id !== "garba")) {
+                    setFeedback({ title: "Confirmation du prix nécessaire", message: "Le prix exact des plats de cuisine camerounaise varie selon la portion. Envoyez cette commande sur WhatsApp pour confirmation du total avant paiement." });
+                    return;
+                  }
                   setCreatingPayment(true);
                   try {
                     const response = await fetch("/api/create-order", {

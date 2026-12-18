@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
-const PRICES: Record<string, number> = { garba: 1000, ndole: 3000, koki: 3000, taro: 3000 };
+const PRICES: Record<string, number> = { garba: 1000 };
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SASPAY_API_KEY = process.env.SASPAY_API_KEY;
