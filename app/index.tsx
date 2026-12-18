@@ -17,7 +17,7 @@ type Dish = {
 const categories = ["Tout", "Garba", "Cuisine camerounaise"] as const;
 const CUSTOMER_SERVICE_PHONE = "+2250554315148";
 const WHATSAPP_URL = "https://wa.me/2250554315148";
-const PAYMENT_LINKS = { 1000: "https://link.saspay.me/sq7xxqsnsnm", 1500: "https://link.saspay.me/ybpf04jgbm8", 2500: "https://link.saspay.me/l3uuxusqxtq" };
+
 
 const dishes: Dish[] = [
   {
@@ -70,7 +70,8 @@ export default function HomeScreen() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [orderNote, setOrderNote] = useState("");
-  const [selectedPayment, setSelectedPayment] = useState<1000 | 1500 | 2500 | null>(null);
+  const [selectedPayment, setSelectedPayment] = useState<number | null>(null);
+  const [creatingPayment, setCreatingPayment] = useState(false);
   const [feedback, setFeedback] = useState<{ title: string; message: string; action?: "payment" } | null>(null);
 
   const visibleDishes = useMemo(
@@ -238,42 +239,46 @@ export default function HomeScreen() {
                 <Text style={styles.orderFormTitle}>Paiement direct dans l’application</Text>
                 <Text style={styles.cartNotice}>Le paiement direct est disponible uniquement pour les montants correspondant exactement à un lien proposé. Les moyens réellement disponibles sont ceux affichés sur la page sécurisée. Pour un autre montant, envoyez votre demande sur WhatsApp afin que l’équipe confirme le total.</Text>
                 <View style={styles.paymentChoices}>
-                  {([1000, 1500, 2500] as const).map((amount) => (
-                    <TouchableOpacity key={amount} onPress={() => setSelectedPayment(amount)} disabled={cartMinimum !== amount} style={[styles.paymentChoice, selectedPayment === amount && styles.paymentChoiceActive, cartMinimum !== amount && { opacity: 0.4 }]}>
-                      <Text style={[styles.paymentChoiceTitle, selectedPayment === amount && styles.paymentChoiceTitleActive]}>{amount.toLocaleString("fr-FR")} FCFA</Text>
-                      <Text style={[styles.paymentChoiceDetail, selectedPayment === amount && styles.paymentChoiceTitleActive]}>{amount === 1000 ? "Plat + bouteille d’eau fraîche scellée offerte" : amount === 1500 ? "Formule + eau fraîche et jus frais offerts" : "Formule la plus complète + cannettes fraîches offertes"}</Text>
-                    </TouchableOpacity>
-                  ))}
+                  <View style={[styles.paymentChoice, styles.paymentChoiceActive]}>
+                    <Text style={[styles.paymentChoiceTitle, styles.paymentChoiceTitleActive]}>Paiement sécurisé SasPay</Text>
+                    <Text style={[styles.paymentChoiceDetail, styles.paymentChoiceTitleActive]}>Montant calculé automatiquement : {cartMinimum.toLocaleString("fr-FR")} FCFA. Les moyens disponibles seront affichés sur la page sécurisée.</Text>
+                  </View>
                 </View>
                 <Text style={styles.cartNotice}>Le paiement direct est activé uniquement si le total du panier correspond exactement au montant sélectionné. Pour tout autre total, utilisez la demande WhatsApp afin que NL Food confirme le montant avant paiement. Les frais de livraison éventuels se règlent au livreur.</Text>
-                <TouchableOpacity style={[styles.orderButton, { opacity: selectedPayment && selectedPayment === cartMinimum ? 1 : 0.55 }]} disabled={!selectedPayment || selectedPayment !== cartMinimum} onPress={() => {
+                <TouchableOpacity style={[styles.orderButton, { opacity: creatingPayment || cartItems.length === 0 ? 0.55 : 1 }]} disabled={creatingPayment || cartItems.length === 0} onPress={async () => {
                   if (!customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim()) {
                     setFeedback({ title: "Informations manquantes", message: "Renseignez votre nom, téléphone et adresse avant de payer." });
                     return;
                   }
-                  if (!selectedPayment) return;
-                  const area = deliveryAddress.toLowerCase();
-                  const freeArea = ["zone industrielle", "site ado", "cité ado", "site bell air", "bell air"].some((zone) => area.includes(zone));
-                  const freeDelivery = freeArea || cartMinimum >= 1500;
-                  const receipt = [
-                    "NL FOOD — REÇU DE COMMANDE",
-                    "Client : " + customerName,
-                    "Téléphone : " + customerPhone,
-                    "Adresse : " + deliveryAddress,
-                    ...cartItems.map((dish) => dish.name + " x" + cart[dish.id]),
-                    "Montant estimatif : " + cartMinimum.toLocaleString("fr-FR") + " FCFA",
-                    "Paiement à effectuer : " + selectedPayment.toLocaleString("fr-FR") + " FCFA",
-                    "Livraison : " + (freeDelivery ? "OFFERTE" : "FRAIS À RÉGLER AU LIVREUR"),
-                    "Délai indicatif : 10 à 90 minutes"
-                  ].join("\n");
-                  setFeedback({ title: "Votre reçu NL FOOD", message: receipt, action: "payment" });
+                  setCreatingPayment(true);
+                  try {
+                    const response = await fetch("/api/create-order", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        customer_name: customerName.trim(),
+                        customer_phone: customerPhone.trim(),
+                        delivery_address: deliveryAddress.trim(),
+                        customer_note: orderNote.trim(),
+                        items: cartItems.map((dish) => ({ id: dish.id, quantity: cart[dish.id] }))
+                      })
+                    });
+                    const result = await response.json();
+                    if (!response.ok || !result.checkout_url) throw new Error(result.error || "Impossible de créer la session de paiement.");
+                    setSelectedPayment(cartMinimum);
+                    await Linking.openURL(result.checkout_url);
+                  } catch (error) {
+                    setFeedback({ title: "Paiement indisponible", message: error instanceof Error ? error.message : "Réessayez ou contactez NL Food sur WhatsApp." });
+                  } finally {
+                    setCreatingPayment(false);
+                  }
                 }}>
-                  <Text style={styles.orderButtonText}>GÉNÉRER LE REÇU ET PAYER</Text>
+                  <Text style={styles.orderButtonText}>{creatingPayment ? "CRÉATION DU PAIEMENT..." : "CRÉER MA COMMANDE ET PAYER"}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.orderButton} onPress={() => sendOrderToWhatsApp(false)}>
                   <Text style={styles.orderButtonText}>DEMANDER / CONFIRMER MA COMMANDE SUR WHATSAPP</Text>
                 </TouchableOpacity>
-                <Text style={styles.cartNotice}>Après paiement, revenez dans NL Food et signalez-le sur WhatsApp. La commande sera mise en attente de livraison après vérification du paiement par l’équipe NL Food. Délai estimé : 10 à 90 minutes selon votre localisation.</Text>
+                <Text style={styles.cartNotice}>Après paiement, SasPay notifie automatiquement NL Food. La commande passe en « Payée – En attente de livraison » uniquement après vérification du webhook.</Text>
                 <Text style={styles.cartNotice}>Votre commande sera envoyée au +225 05 54 31 51 48. Elle ne sera confirmée qu'après validation par NL Food.</Text>
               </>
             )}
@@ -297,16 +302,7 @@ export default function HomeScreen() {
           <View style={styles.feedbackCard}>
             <Text style={styles.feedbackTitle}>{feedback.title}</Text>
             <Text selectable style={styles.feedbackMessage}>{feedback.message}</Text>
-            {feedback.action === "payment" && selectedPayment !== null && (
-              <TouchableOpacity
-                style={styles.feedbackPrimary}
-                onPress={() => Linking.openURL(PAYMENT_LINKS[selectedPayment])
-                  .then(() => setFeedback(null))
-                  .catch(() => setFeedback({ title: "Paiement indisponible", message: "Impossible d’ouvrir la page de paiement. Réessayez ou contactez NL Food sur WhatsApp." }))}
-              >
-                <Text style={styles.feedbackPrimaryText}>CONTINUER VERS LE PAIEMENT</Text>
-              </TouchableOpacity>
-            )}
+
             <TouchableOpacity style={styles.feedbackClose} onPress={() => setFeedback(null)}>
               <Text style={styles.feedbackCloseText}>FERMER</Text>
             </TouchableOpacity>
