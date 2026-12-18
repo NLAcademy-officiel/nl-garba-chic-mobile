@@ -239,7 +239,7 @@ export default function HomeScreen() {
                 <Text style={styles.cartNotice}>Le paiement direct est disponible uniquement pour les montants correspondant exactement à un lien proposé. Les moyens réellement disponibles sont ceux affichés sur la page sécurisée. Pour un autre montant, envoyez votre demande sur WhatsApp afin que l’équipe confirme le total.</Text>
                 <View style={styles.paymentChoices}>
                   {([1000, 1500, 2500] as const).map((amount) => (
-                    <TouchableOpacity key={amount} onPress={() => setSelectedPayment(amount)} disabled={cartMinimum !== amount} style={[styles.paymentChoice, selectedPayment === amount && styles.paymentChoiceActive, cartMinimum !== amount && { opacity: 0.4 }]>
+                    <TouchableOpacity key={amount} onPress={() => setSelectedPayment(amount)} disabled={cartMinimum !== amount} style={[styles.paymentChoice, selectedPayment === amount && styles.paymentChoiceActive, cartMinimum !== amount && { opacity: 0.4 }]}>
                       <Text style={[styles.paymentChoiceTitle, selectedPayment === amount && styles.paymentChoiceTitleActive]}>{amount.toLocaleString("fr-FR")} FCFA</Text>
                       <Text style={[styles.paymentChoiceDetail, selectedPayment === amount && styles.paymentChoiceTitleActive]}>{amount === 1000 ? "Plat + bouteille d’eau fraîche scellée offerte" : amount === 1500 ? "Formule + eau fraîche et jus frais offerts" : "Formule la plus complète + cannettes fraîches offertes"}</Text>
                     </TouchableOpacity>
